@@ -1,0 +1,27 @@
+[project]
+site_name = "Documentation ARIG Robotique"
+site_url = "https://arig-robotique.github.io/documentation/"
+repo_url = "https://github.com/ARIG-Robotique/documentation"
+repo_name = "ARIG-Robotique/documentation"
+nav = [
+  { "Accueil" = "index.md" },
+]
+
+[project.theme]
+variant = "modern"
+language = "fr"
+features = [
+  "navigation.instant",
+  "navigation.sections",
+  "navigation.top",
+  "search.suggest",
+  "search.highlight",
+]
+
+[project.markdown_extensions]
+admonition = {}
+"pymdownx.details" = {}
+"pymdownx.superfences" = {}
+
+[project.markdown_extensions.toc]
+permalink = true
