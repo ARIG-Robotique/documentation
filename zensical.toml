@@ -18,6 +18,18 @@ features = [
   "search.highlight",
 ]
 
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Passer au thème sombre"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Passer au thème clair"
+
 [project.markdown_extensions]
 admonition = {}
 "pymdownx.details" = {}
