@@ -1,0 +1,88 @@
+name: Nettoyage des aperçus
+
+on:
+  delete:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: documentation-pages
+  queue: max
+
+jobs:
+  cleanup:
+    if: github.event.ref_type == 'branch' && startsWith(github.event.ref, 'f/')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.base_url }}
+    steps:
+      - name: Récupérer les sources
+        uses: actions/checkout@v6
+
+      - name: Vérifier que la branche est toujours supprimée
+        id: current
+        env:
+          BRANCH: ${{ github.event.ref }}
+        run: |
+          head_sha="$(git ls-remote --heads origin "refs/heads/$BRANCH" | cut -f1)"
+          if [ -z "$head_sha" ]; then
+            echo "cleanup=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nettoyage ignoré : la branche a été recréée."
+          fi
+
+      - name: Configurer Python
+        if: steps.current.outputs.cleanup == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Configurer GitHub Pages
+        if: steps.current.outputs.cleanup == 'true'
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Supprimer l'aperçu
+        if: steps.current.outputs.cleanup == 'true'
+        id: cleanup
+        env:
+          BRANCH: ${{ github.event.ref }}
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          PAGES_DIR: ${{ runner.temp }}/documentation-pages
+        run: |
+          preview_path="$(python .github/scripts/preview_path.py "$BRANCH")"
+          if [[ ! "$preview_path" =~ ^previews/[a-z0-9-]+/$ ]]; then
+            echo "Chemin d'aperçu invalide." >&2
+            exit 1
+          fi
+
+          remote_branch="$(git ls-remote origin refs/heads/gh-pages)"
+          if [ -z "$remote_branch" ]; then
+            echo "Aucun site publié à nettoyer."
+            exit 0
+          fi
+          git fetch origin refs/heads/gh-pages:refs/remotes/origin/gh-pages
+          git worktree add --detach "$PAGES_DIR" refs/remotes/origin/gh-pages
+          git -C "$PAGES_DIR" rm -r --ignore-unmatch -- "$preview_path"
+          if ! git -C "$PAGES_DIR" diff --cached --quiet; then
+            git -C "$PAGES_DIR" -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Remove preview for $BRANCH"
+            git -C "$PAGES_DIR" push origin HEAD:refs/heads/gh-pages
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "Aperçu supprimé : ${BASE_URL%/}/$preview_path" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Préparer l'artefact Pages
+        if: steps.cleanup.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/documentation-pages
+
+      - name: Publier sur GitHub Pages
+        if: steps.cleanup.outputs.ready == 'true'
+        uses: actions/deploy-pages@v4
